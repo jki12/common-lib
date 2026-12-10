@@ -2,6 +2,10 @@
 
 Spring Boot 프로젝트에서 공통으로 쓰는 코드를 모은 라이브러리입니다.
 
+| common-lib | Spring Boot | Java |
+|---|---|---|
+| 2.x | 4.x | 17 이상 |
+
 ## 사용
 
 `build.gradle.kts`에 저장소와 의존성을 추가합니다.

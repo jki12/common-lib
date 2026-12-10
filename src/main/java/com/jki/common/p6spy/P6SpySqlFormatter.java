@@ -7,7 +7,7 @@ import org.hibernate.engine.jdbc.internal.FormatStyle;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Configuration;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.util.Locale;
 
 @ConditionalOnClass(P6SpyOptions.class)

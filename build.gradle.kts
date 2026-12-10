@@ -19,18 +19,24 @@ tasks.withType<JavaCompile>().configureEach {
 repositories { mavenCentral() }
 
 dependencies {
-    val boot = platform("org.springframework.boot:spring-boot-dependencies:2.7.18")
-    api(boot)
+    val boot = platform("org.springframework.boot:spring-boot-dependencies:4.2.0")
+    compileOnly(boot)
     annotationProcessor(boot)
 
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")
 
-    api("org.springframework.boot:spring-boot-starter-web")
-    api("org.springframework.boot:spring-boot-starter-aop")
-    api("org.springframework.boot:spring-boot-starter-validation")
-    api("org.springframework.boot:spring-boot-starter-data-jpa")
-    api("com.github.gavlyukovskiy:p6spy-spring-boot-starter:1.5.6")
+    // 쓰는 쪽 프로젝트가 가진 것만 동작하도록 전부 compileOnly로 둔다.
+    compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+    compileOnly("org.springframework:spring-aop")
+    compileOnly("org.aspectj:aspectjweaver")
+    compileOnly("org.slf4j:slf4j-api")
+    compileOnly("jakarta.annotation:jakarta.annotation-api")
+    compileOnly("jakarta.validation:jakarta.validation-api")
+    compileOnly("jakarta.persistence:jakarta.persistence-api")
+    compileOnly("org.springframework.data:spring-data-jpa")
+    compileOnly("org.hibernate.orm:hibernate-core")
+    compileOnly("com.github.gavlyukovskiy:p6spy-spring-boot-starter:2.1.0")
 }
 
 publishing {

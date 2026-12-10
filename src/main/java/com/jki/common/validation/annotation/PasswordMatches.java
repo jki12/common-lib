@@ -2,8 +2,8 @@ package com.jki.common.validation.annotation;
 
 import com.jki.common.validation.validator.PasswordMatchesValidator;
 
-import javax.validation.Constraint;
-import javax.validation.Payload;
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
