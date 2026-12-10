@@ -1,23 +1,11 @@
 package com.jki.common.p6spy;
 
 import com.p6spy.engine.logging.Category;
-import com.p6spy.engine.spy.P6SpyOptions;
 import com.p6spy.engine.spy.appender.MessageFormattingStrategy;
 import org.hibernate.engine.jdbc.internal.FormatStyle;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.context.annotation.Configuration;
-
-import jakarta.annotation.PostConstruct;
 import java.util.Locale;
 
-@ConditionalOnClass(P6SpyOptions.class)
-@Configuration
 public class P6SpySqlFormatter implements MessageFormattingStrategy {
-
-    @PostConstruct
-    public void setLogMessageFormat() {
-        P6SpyOptions.getActiveInstance().setLogMessageFormat(this.getClass().getName());
-    }
 
     @Override
     public String formatMessage(int connectionId, String now, long elapsed, String category, String prepared, String sql, String url) {

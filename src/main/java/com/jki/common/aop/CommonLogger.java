@@ -11,18 +11,14 @@ import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
-import org.springframework.stereotype.Component;
 
 @Aspect
 @Slf4j
-@Component
-public class CommonLogger {
-  @Pointcut("within(*..*Controller) || "
-      + "within(@org.springframework.stereotype.Service *) || "
-      + "execution(* org.springframework.data.jpa.repository.JpaRepository+.*(..))")
-  public void stereoTypePointCut() {
-    // 스테레오 타입 포인트 컷
-  }
+public abstract class CommonLogger {
+  // 포인트컷이 클래스패스에 없는 타입을 가리키면 Spring이 애스펙트 전체를 조용히 무시한다.
+  // 그래서 대상별 하위 클래스가 각자 포인트컷을 정한다.
+  @Pointcut
+  protected abstract void stereoTypePointCut();
 
 
   /**

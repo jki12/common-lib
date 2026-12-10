@@ -36,7 +36,17 @@ dependencies {
     compileOnly("org.springframework.data:spring-data-jpa")
     compileOnly("org.hibernate.orm:hibernate-core")
     compileOnly("com.github.gavlyukovskiy:p6spy-spring-boot-starter:2.1.0")
+
+    testImplementation(boot)
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-aspectj")
+    testImplementation("org.hibernate.orm:hibernate-core")
+    testImplementation("org.springframework.data:spring-data-jpa")
+    testImplementation("p6spy:p6spy:3.9.1")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+tasks.test { useJUnitPlatform() }
 
 publishing {
     publications { create<MavenPublication>("maven") { from(components["java"]) } }
