@@ -1,6 +1,6 @@
-package com.nhnacademy.common.validation.annotation;
+package com.jki.common.validation.annotation;
 
-import com.nhnacademy.common.validation.validator.PasswordMatchesValidator;
+import com.jki.common.validation.validator.PasswordMatchesValidator;
 
 import javax.validation.Constraint;
 import javax.validation.Payload;

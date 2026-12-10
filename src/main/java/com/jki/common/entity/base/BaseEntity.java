@@ -1,4 +1,4 @@
-package com.nhnacademy.common.entity.base;
+package com.jki.common.entity.base;
 
 import lombok.Getter;
 import lombok.Setter;

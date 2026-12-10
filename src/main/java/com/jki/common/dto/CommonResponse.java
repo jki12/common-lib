@@ -1,4 +1,4 @@
-package com.nhnacademy.common.dto;
+package com.jki.common.dto;
 
 import java.time.LocalDateTime;
 import java.util.function.Supplier;

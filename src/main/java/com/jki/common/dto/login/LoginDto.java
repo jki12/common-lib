@@ -1,4 +1,4 @@
-package com.nhnacademy.common.dto.login;
+package com.jki.common.dto.login;
 
 import lombok.AccessLevel;
 import lombok.Getter;

@@ -3,8 +3,8 @@ plugins {
     `maven-publish`
 }
 
-group = "com.nhnacademy"
-version = "1.0.0-RELEASE"
+group = "com.jki"
+version = "2.0.0"
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(17) }

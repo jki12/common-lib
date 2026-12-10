@@ -1,6 +1,6 @@
-package com.nhnacademy.common.validation.validator;
+package com.jki.common.validation.validator;
 
-import com.nhnacademy.common.validation.annotation.PasswordMatches;
+import com.jki.common.validation.annotation.PasswordMatches;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.ReflectionUtils;
 

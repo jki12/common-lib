@@ -1,4 +1,4 @@
-package com.nhnacademy.common.p6spy;
+package com.jki.common.p6spy;
 
 import com.p6spy.engine.logging.Category;
 import com.p6spy.engine.spy.P6SpyOptions;
