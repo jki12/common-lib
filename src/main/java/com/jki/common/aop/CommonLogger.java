@@ -11,6 +11,7 @@ import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.util.ClassUtils;
 
 @Aspect
 @Slf4j
@@ -87,11 +88,11 @@ public abstract class CommonLogger {
   }
 
   private String getRealClassName(JoinPoint joinPoint) {
-    if (AopUtils.isAopProxy(joinPoint.getTarget())) {
-      Class<?> realClass = AopProxyUtils.proxiedUserInterfaces(joinPoint.getTarget())[0];
-      return realClass.getSimpleName();
-    } else {
-      return joinPoint.getTarget().getClass().getSimpleName();
+    Object target = joinPoint.getTarget();
+    // Spring Data 리포지토리는 인터페이스 프록시다. 구현 클래스가 아니라 인터페이스 이름을 찍는다.
+    if (AopUtils.isJdkDynamicProxy(target)) {
+      return AopProxyUtils.proxiedUserInterfaces(target)[0].getSimpleName();
     }
+    return ClassUtils.getUserClass(target).getSimpleName();
   }
 }

@@ -41,7 +41,8 @@ public class CommonResponse<T> {
     }
 
     public T dataOrElseThrow(Supplier<? extends RuntimeException> exceptionSupplier) {
-        if (this.status.equals("fail")) {
+        // status가 없거나 모르는 값이면 실패로 본다. 다른 서비스의 응답을 역직렬화한 객체일 수 있다.
+        if (!"success".equals(this.status)) {
             throw exceptionSupplier.get();
         }
 
