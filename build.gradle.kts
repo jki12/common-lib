@@ -32,7 +32,6 @@ dependencies {
     compileOnly("org.aspectj:aspectjweaver")
     compileOnly("org.slf4j:slf4j-api")
     compileOnly("jakarta.annotation:jakarta.annotation-api")
-    compileOnly("jakarta.validation:jakarta.validation-api")
     compileOnly("jakarta.persistence:jakarta.persistence-api")
     compileOnly("org.springframework.data:spring-data-jpa")
     compileOnly("org.hibernate.orm:hibernate-core")
