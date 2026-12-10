@@ -10,6 +10,7 @@ import com.jki.common.oauth.OAuthLoginHandler;
 import com.jki.common.oauth.OAuthPrincipal;
 import com.jki.common.oauth.OAuthProvider;
 import com.jki.common.oauth.OAuthUserInfo;
+import com.jki.common.security.Role;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.Filter;
@@ -24,6 +25,8 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -111,6 +114,18 @@ class OAuthLoginFlowTest {
         @PreAuthorize("hasRole('ADMIN')")
         public String admin() {
             return "admin";
+        }
+
+        @GetMapping("/member")
+        @PreAuthorize("hasRole('USER')")
+        public String member() {
+            return "member";
+        }
+
+        @GetMapping("/super")
+        @PreAuthorize("hasRole('SUPER_ADMIN')")
+        public String superAdmin() {
+            return "super";
         }
     }
 
@@ -229,6 +244,31 @@ class OAuthLoginFlowTest {
         Login login = login();
 
         mvc.perform(get("/admin").session(login.session)).andExpect(status().isOk());
+    }
+
+    // 실제 로그인을 거친 뒤 기본 역할의 상하 관계가 적용되는지 본다.
+    @ParameterizedTest
+    @CsvSource({
+        "USER,        200, 403, 403",
+        "ADMIN,       200, 200, 403",
+        "SUPER_ADMIN, 200, 200, 200"
+    })
+    void defaultRolesFormAHierarchyAfterRealLogin(Role role, int member, int admin, int superAdmin) throws Exception {
+        rolesToGrant = Set.of(role.name());
+        Login login = login();
+
+        mvc.perform(get("/member").session(login.session)).andExpect(status().is(member));
+        mvc.perform(get("/admin").session(login.session)).andExpect(status().is(admin));
+        mvc.perform(get("/super").session(login.session)).andExpect(status().is(superAdmin));
+    }
+
+    @Test
+    void roleOutsideTheDefaultsDoesNotInheritMemberAccess() throws Exception {
+        rolesToGrant = Set.of("MANAGER");
+        Login login = login();
+
+        mvc.perform(get("/member").session(login.session)).andExpect(status().isForbidden());
+        mvc.perform(get("/me").session(login.session)).andExpect(status().isOk());
     }
 
     // --- provider 쪽 실패
