@@ -1,5 +1,6 @@
 package com.jki.common.oauth;
 
+import com.jki.common.security.Role;
 import java.util.Set;
 
 /**
@@ -21,5 +22,17 @@ public record OAuthLogin(String userId, Set<String> roles) {
             }
         }
         roles = Set.copyOf(roles);
+    }
+
+    /** 기본 역할 하나를 가진 회원. 높은 역할이 낮은 역할을 포함하므로 하나면 된다. */
+    public OAuthLogin(String userId, Role role) {
+        this(userId, Set.of(nameOf(role)));
+    }
+
+    private static String nameOf(Role role) {
+        if (role == null) {
+            throw new IllegalArgumentException("role이 null입니다.");
+        }
+        return role.name();
     }
 }

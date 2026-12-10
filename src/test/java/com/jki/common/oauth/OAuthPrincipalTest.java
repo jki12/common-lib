@@ -41,7 +41,7 @@ class OAuthPrincipalTest {
 
     @Test
     void rejectsNullRoles() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new OAuthLogin("member-1", null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new OAuthLogin("member-1", (Set<String>) null));
     }
 
     @ParameterizedTest
