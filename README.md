@@ -35,6 +35,7 @@ common-lib는 다른 의존성을 끌어오지 않습니다. 아래 표의 기�
 | `JpaRepository`의 실행 시간 로깅 | 위 조건에 더해 Spring Data JPA가 있다 |
 | p6spy SQL 로그 포맷 | p6spy와 Hibernate가 있다 |
 | OAuth 로그인 | `spring-boot-starter-security-oauth2-client`가 있고 `OAuthLoginHandler` 빈이 있다 |
+| 기본 역할 `USER`, `ADMIN`, `SUPER_ADMIN`의 계층 | Spring Security가 있다 |
 | `BaseEntity` | 엔티티가 상속한다. 사이트에 `@EnableJpaAuditing`이 있어야 시각이 채워진다 |
 | `CommonResponse` | 조건 없음 |
 
@@ -48,7 +49,7 @@ spring:
     exclude: com.jki.common.aop.CommonLoggerAutoConfiguration
 ```
 
-자동 설정 클래스는 `CommonLoggerAutoConfiguration`, `P6SpyAutoConfiguration`, `OAuthAutoConfiguration`입니다.
+자동 설정 클래스는 `CommonLoggerAutoConfiguration`, `P6SpyAutoConfiguration`, `OAuthAutoConfiguration`, `RoleHierarchyAutoConfiguration`입니다.
 
 ## OAuth 로그인
 
@@ -97,14 +98,54 @@ spring:
 
 ### 역할로 접근 제한
 
-`OAuthLogin`의 역할은 Spring Security의 권한이 됩니다. `"ADMIN"`과 `"ROLE_ADMIN"`은 같은 권한입니다.
-사이트 설정에 `@EnableMethodSecurity`를 붙이고 `@PreAuthorize`를 씁니다.
+기본 역할은 `Role`의 세 개입니다. 높은 역할은 낮은 역할을 모두 포함합니다.
+
+| `Role` | 뜻 |
+|---|---|
+| `USER` | 회원 |
+| `ADMIN` | 관리자 |
+| `SUPER_ADMIN` | 최고 관리자 |
+
+역할은 로그인한 회원에게만 붙습니다. 로그인하지 않은 방문자에게는 역할이 없고, 공개 주소는 `permitAll()`로 엽니다.
+
+회원 엔티티에는 역할 하나를 이름으로 저장합니다. `EnumType.ORDINAL`은 쓰지 않습니다.
 
 ```java
-@GetMapping("/admin")
-@PreAuthorize("hasRole('ADMIN')")
-String admin() { ... }
+@Enumerated(EnumType.STRING)
+private Role role;
 ```
+
+핸들러는 그 역할을 돌려줍니다.
+
+```java
+return new OAuthLogin(member.getId().toString(), member.getRole());
+```
+
+사이트의 보안 설정은 공개 주소만 적고 나머지는 기본으로 막습니다.
+
+```java
+http.authorizeHttpRequests(requests -> requests
+        .requestMatchers("/", "/posts/**", "/login/**").permitAll()
+        .requestMatchers("/admin/**").hasRole("ADMIN")   // ADMIN과 SUPER_ADMIN이 통과한다
+        .anyRequest().authenticated());
+```
+
+메서드에 걸려면 사이트 설정에 `@EnableMethodSecurity`를 붙이고 `@PreAuthorize("hasRole('ADMIN')")`를 씁니다. 같은 계층이 적용됩니다.
+
+| 요청자 | `permitAll()` | `authenticated()` | `hasRole('USER')` | `hasRole('ADMIN')` | `hasRole('SUPER_ADMIN')` |
+|---|---|---|---|---|---|
+| 로그인 안 함 | 허용 | 거부 | 거부 | 거부 | 거부 |
+| 역할 없는 회원 | 허용 | 허용 | 거부 | 거부 | 거부 |
+| `USER` | 허용 | 허용 | 허용 | 거부 | 거부 |
+| `ADMIN` | 허용 | 허용 | 허용 | 허용 | 거부 |
+| `SUPER_ADMIN` | 허용 | 허용 | 허용 | 허용 | 허용 |
+
+역할을 쓸 때 주의할 점입니다.
+
+- 역할 이름은 대소문자를 구분합니다. `hasRole('admin')`은 `ADMIN`과 맞지 않습니다.
+- `MANAGER` 같은 기본 역할이 아닌 이름은 계층에 들어가지 않습니다. `hasRole('USER')`도 통과하지 못합니다.
+- 공개 주소에서 로그인하지 않은 방문자의 `@AuthenticationPrincipal OAuthPrincipal`은 null입니다.
+- 다른 역할 체계가 필요하면 `RoleHierarchy` 빈을 직접 등록합니다. 그러면 기본 계층은 빠집니다. `OAuthLogin`은 문자열 역할도 받습니다.
 
 ### 알아둘 점
 
