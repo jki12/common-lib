@@ -56,8 +56,8 @@ public abstract class CommonLogger {
 
     log.debug("[{}] - call {} args({}) :", className, methodName, args.length);
     for (int i = 0; i < args.length; i++) {
-      log.debug("==================== args {} : ( Type={}, Value={} ) ", i + 1,
-          args[i].getClass().getSimpleName(), args[i]);
+      // 값은 찍지 않는다. 토큰이나 비밀번호가 로그에 남는다.
+      log.debug("==================== args {} : ( Type={} ) ", i + 1, typeName(args[i]));
     }
   }
 
@@ -79,7 +79,11 @@ public abstract class CommonLogger {
       return;
     }
     log.debug("[{}] - {} return({}) : {}", className, methodName, returnType.getSimpleName(),
-        result.getClass().getSimpleName());
+        typeName(result));
+  }
+
+  private String typeName(Object value) {
+    return value == null ? "null" : value.getClass().getSimpleName();
   }
 
   private String getRealClassName(JoinPoint joinPoint) {

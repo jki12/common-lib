@@ -30,6 +30,18 @@ class AutoConfigurationTest {
     }
 
     @Test
+    void nullArgumentAndNullReturnDoNotBreakTheCall() {
+        assertThat(service.echo(null)).isNull();
+    }
+
+    @Test
+    void logsArgumentTypeWithoutItsValue(CapturedOutput output) {
+        service.echo("s3cret-token");
+
+        assertThat(output).contains("Type=String").doesNotContain("s3cret-token");
+    }
+
+    @Test
     void logsExecutionTimeOfJpaRepository(CapturedOutput output) {
         repository.count();
 
