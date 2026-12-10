@@ -25,6 +25,104 @@ dependencies {
 
 `content { includeGroup("com.jki") }`는 이 저장소에서 `com.jki` 그룹만 받도록 제한합니다.
 
+common-lib는 다른 의존성을 끌어오지 않습니다. 아래 표의 기능에 필요한 starter는 사이트가 직접 선언합니다.
+
+## 들어 있는 기능
+
+| 기능 | 동작하는 조건 |
+|---|---|
+| `*Controller`와 `@Service`의 실행 시간 로깅 | `spring-boot-starter-aspectj`가 있다 |
+| `JpaRepository`의 실행 시간 로깅 | 위 조건에 더해 Spring Data JPA가 있다 |
+| p6spy SQL 로그 포맷 | p6spy와 Hibernate가 있다 |
+| OAuth 로그인 | `spring-boot-starter-security-oauth2-client`가 있고 `OAuthLoginHandler` 빈이 있다 |
+| `BaseEntity` | 엔티티가 상속한다. 사이트에 `@EnableJpaAuditing`이 있어야 시각이 채워진다 |
+| `CommonResponse` | 조건 없음 |
+
+로깅은 인자와 반환값의 타입만 남깁니다. 값은 남기지 않습니다.
+
+기능을 끄려면 `spring.autoconfigure.exclude`에 자동 설정 클래스를 적습니다.
+
+```yaml
+spring:
+  autoconfigure:
+    exclude: com.jki.common.aop.CommonLoggerAutoConfiguration
+```
+
+자동 설정 클래스는 `CommonLoggerAutoConfiguration`, `P6SpyAutoConfiguration`, `OAuthAutoConfiguration`입니다.
+
+## OAuth 로그인
+
+구글, 디스코드, 카카오를 지원합니다.
+
+1. `spring-boot-starter-security-oauth2-client`와 `spring-boot-starter-webmvc`를 추가합니다.
+2. 각 provider의 개발자 콘솔에 리다이렉트 주소 `{사이트 주소}/login/oauth2/code/{google|discord|kakao}`를 등록합니다.
+3. `application.yml`에 client id와 secret을 적습니다. registration 이름은 `google`, `discord`, `kakao`여야 합니다.
+
+    ```yaml
+    spring:
+      security:
+        oauth2:
+          client:
+            registration:
+              kakao:
+                client-id: ${KAKAO_CLIENT_ID}
+                client-secret: ${KAKAO_CLIENT_SECRET}
+    ```
+
+4. `OAuthLoginHandler`를 구현해서 빈으로 등록합니다. 회원을 찾거나 만들고 회원 식별자와 역할을 돌려줍니다.
+
+    ```java
+    @Component
+    class MemberOAuthHandler implements OAuthLoginHandler {
+
+        @Override
+        public OAuthLogin onLogin(OAuthUserInfo info) {
+            Member member = members.findByProviderAndProviderId(info.provider(), info.providerId())
+                    .orElseGet(() -> members.save(Member.from(info)));
+            return new OAuthLogin(member.getId().toString(), Set.of(member.getRole()));
+        }
+    }
+    ```
+
+5. 컨트롤러에서 로그인한 사용자를 받습니다.
+
+    ```java
+    @GetMapping("/me")
+    MemberDto me(@AuthenticationPrincipal OAuthPrincipal principal) {
+        return memberService.find(principal.userId());
+    }
+    ```
+
+로그인은 `/oauth2/authorization/kakao`로 보내면 시작합니다.
+
+### 역할로 접근 제한
+
+`OAuthLogin`의 역할은 Spring Security의 권한이 됩니다. `"ADMIN"`과 `"ROLE_ADMIN"`은 같은 권한입니다.
+사이트 설정에 `@EnableMethodSecurity`를 붙이고 `@PreAuthorize`를 씁니다.
+
+```java
+@GetMapping("/admin")
+@PreAuthorize("hasRole('ADMIN')")
+String admin() { ... }
+```
+
+### 알아둘 점
+
+- 회원은 `provider`와 `providerId`의 조합으로 식별합니다. 이메일은 없을 수 있습니다.
+- 이메일로 계정을 묶으려면 `emailVerified`가 `true`인지 먼저 확인합니다.
+- 역할은 로그인 시점의 값입니다. 회원의 역할을 바꿔도 다시 로그인하기 전에는 반영되지 않습니다.
+- scope에 `openid`를 넣으면 시작할 때 실패합니다. OpenID Connect 로그인은 지원하지 않습니다.
+- 카카오는 scope 기본값이 없습니다. 카카오 콘솔에서 설정한 동의항목을 따릅니다.
+- client id는 `application.yml`, 환경 변수, 명령행 인자로 줍니다. 앱 시작 뒤에 추가되는 프로퍼티 소스는 보지 못합니다.
+- 라이브러리가 넣은 기본값은 `/actuator/env`의 `jkiOAuthDefaults`에서 볼 수 있습니다. 같은 키를 `application.yml`에 적으면 사이트 값이 이깁니다.
+- `OAuthLoginHandler`에서 `AuthenticationException`을 던지면 로그인을 막습니다.
+
+### provider 추가
+
+1. `OAuthProvider`에 상수를 추가합니다. 엔드포인트, 기본 scope, `parse`를 적습니다.
+2. provider 문서의 예시 응답을 `src/test/resources/oauth/{registrationId}.json`에 넣습니다. 이 파일이 없으면 테스트가 실패합니다.
+3. `OAuthProviderTest`에 기대하는 `OAuthUserInfo`를 적은 테스트를 추가합니다.
+
 ## 배포
 
 배포 파일은 [common-lib-maven-repo](https://github.com/jki12/common-lib-maven-repo)에 직접 올립니다.
