@@ -1,2 +1,3 @@
 com.jki.common.aop.CommonLoggerAutoConfiguration
 com.jki.common.p6spy.P6SpyAutoConfiguration
+com.jki.common.oauth.OAuthAutoConfiguration
