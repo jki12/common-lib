@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 @SpringBootTest(properties = "logging.level.com.jki.common.aop=DEBUG")
 @ExtendWith(OutputCaptureExtension.class)
@@ -20,7 +19,7 @@ class AutoConfigurationTest {
     EchoService service;
 
     @Autowired
-    JpaRepository<Object, Long> repository;
+    NoteRepository repository;
 
     @Test
     void logsExecutionTimeOfServiceInAnotherPackage(CapturedOutput output) {
@@ -45,7 +44,7 @@ class AutoConfigurationTest {
     void logsExecutionTimeOfJpaRepository(CapturedOutput output) {
         repository.count();
 
-        assertThat(output).contains("count executionTime");
+        assertThat(output).contains("[NoteRepository] - count executionTime");
     }
 
     @Test

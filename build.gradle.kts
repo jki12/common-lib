@@ -44,8 +44,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-aspectj")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc")
     testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
-    testImplementation("org.hibernate.orm:hibernate-core")
-    testImplementation("org.springframework.data:spring-data-jpa")
+    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    testRuntimeOnly("com.h2database:h2")
     testImplementation("p6spy:p6spy:3.9.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
