@@ -54,6 +54,9 @@ dependencies {
 
 tasks.test { useJUnitPlatform() }
 
+// 테스트가 깨진 jar가 배포되지 않게 한다.
+tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(tasks.test) }
+
 publishing {
     publications { create<MavenPublication>("maven") { from(components["java"]) } }
     repositories {
