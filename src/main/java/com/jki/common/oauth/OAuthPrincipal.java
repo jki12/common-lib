@@ -17,7 +17,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 public final class OAuthPrincipal implements OAuth2User, Serializable {
 
     private static final long serialVersionUID = 1L;
-    private static final String ROLE_PREFIX = "ROLE_";
+    static final String ROLE_PREFIX = "ROLE_";
 
     private final String userId;
     private final OAuthUserInfo info;

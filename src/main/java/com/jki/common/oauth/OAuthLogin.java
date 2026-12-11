@@ -17,8 +17,12 @@ public record OAuthLogin(String userId, Set<String> roles) {
             throw new IllegalArgumentException("roles가 null입니다. 역할이 없으면 빈 Set을 넘깁니다.");
         }
         for (String role : roles) {
-            if (role == null || role.isBlank()) {
+            if (role == null || role.isBlank() || role.equals(OAuthPrincipal.ROLE_PREFIX)) {
                 throw new IllegalArgumentException("비어 있는 역할 이름이 있습니다.");
+            }
+            // 받아 주면 "ROLE_ ADMIN"처럼 어떤 규칙과도 맞지 않는 권한이 조용히 생긴다.
+            if (!role.equals(role.strip())) {
+                throw new IllegalArgumentException("역할 이름 앞뒤에 공백이 있습니다: '" + role + "'");
             }
         }
         roles = Set.copyOf(roles);

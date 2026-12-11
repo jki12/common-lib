@@ -56,6 +56,19 @@ class OAuthPrincipalTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new OAuthLogin("member-1", roles));
     }
 
+    // 받아 주면 어떤 규칙과도 맞지 않는 권한이 조용히 생긴다.
+    @ParameterizedTest
+    @ValueSource(strings = {" ADMIN", "ADMIN ", "\tADMIN", "ADMIN\n", "ROLE_", "ROLE_ ", " ROLE_ADMIN"})
+    void rejectsRoleNameWithSurroundingWhitespaceOrOnlyThePrefix(String role) {
+        assertThatIllegalArgumentException().isThrownBy(() -> new OAuthLogin("member-1", Set.of(role)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "ROLE_A", "SUPER ADMIN", "관리자"})
+    void acceptsShortAndUnusualRoleNames(String role) {
+        assertThat(new OAuthLogin("member-1", Set.of(role)).roles()).containsExactly(role);
+    }
+
     @Test
     void laterChangesToTheRoleSetDoNotLeakIn() {
         Set<String> roles = new HashSet<>(Set.of("USER"));

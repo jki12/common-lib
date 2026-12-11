@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
@@ -123,6 +126,27 @@ class OAuthAutoConfigurationTest {
     void startsWhenAProviderHasNoScopeAtAll() {
         withHandler.withBean(ClientRegistrationRepository.class, () -> registration("kakao"))
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    // 목록을 주지 않는 저장소는 검사할 수 없다. 조용히 넘어가지 않고 알린다.
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void warnsWhenTheRegistrationsCannotBeListed(CapturedOutput output) {
+        ClientRegistrationRepository lookupOnly = registrationId -> null;
+
+        withHandler.withBean(ClientRegistrationRepository.class, () -> lookupOnly)
+                .run(context -> assertThat(context).hasNotFailed());
+
+        assertThat(output).contains("openid scope 검사를 건너뜁니다");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void doesNotWarnWhenTheRegistrationsCanBeListed(CapturedOutput output) {
+        withHandler.withBean(ClientRegistrationRepository.class, () -> registration("google", "profile"))
+                .run(context -> assertThat(context).hasNotFailed());
+
+        assertThat(output).doesNotContain("openid scope 검사를 건너뜁니다");
     }
 
     @Test

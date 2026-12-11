@@ -1,5 +1,6 @@
 package com.jki.common.oauth;
 
+import java.math.BigInteger;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -116,8 +117,11 @@ public enum OAuthProvider {
         return defaultScope;
     }
 
+    // 문자열과 정수만 값으로 본다. 객체나 배열을 문자열로 바꾸면 "{}" 같은 값이 식별자로 통과한다.
     private static String text(Object value) {
-        return value == null ? null : String.valueOf(value);
+        boolean textOrInteger = value instanceof String || value instanceof Integer
+                || value instanceof Long || value instanceof BigInteger;
+        return textOrInteger ? String.valueOf(value) : null;
     }
 
     private static boolean bool(Object value) {
