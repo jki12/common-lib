@@ -16,6 +16,7 @@ import com.jki.common.oauth.OAuthUserInfo;
 import com.jki.common.security.Role;
 import jakarta.servlet.Filter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +36,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -432,6 +434,108 @@ class LoginReloadTest {
                 .andExpect(content().string(
                         "OAuth2AuthenticationToken|kakao|member-1/sample@sample.com/[ROLE_USER]"
                                 + "|ROLE_USER,SCOPE_profile"));
+    }
+
+    // --- 사이트가 직접 만든 인증 타입
+
+    /** toBuilder를 재정의하지 않은 토큰. Spring Security가 역할을 바꿀 때 다른 타입의 인증 객체를 만든다. */
+    static class SiteToken extends AbstractAuthenticationToken {
+
+        private static final long serialVersionUID = 1L;
+        private final transient Object principal;
+
+        SiteToken(Object principal, Collection<? extends GrantedAuthority> authorities) {
+            super(authorities);
+            this.principal = principal;
+            setAuthenticated(true);
+        }
+
+        @Override
+        public Object getCredentials() {
+            return null;
+        }
+
+        @Override
+        public Object getPrincipal() {
+            return principal;
+        }
+    }
+
+    /** README가 권하는 대로 toBuilder를 재정의한 토큰. */
+    static class SiteTokenWithBuilder extends AbstractAuthenticationToken {
+
+        private static final long serialVersionUID = 1L;
+        private final transient Object principal;
+
+        SiteTokenWithBuilder(Object principal, Collection<? extends GrantedAuthority> authorities) {
+            super(authorities);
+            this.principal = principal;
+            setAuthenticated(true);
+        }
+
+        private SiteTokenWithBuilder(Builder builder) {
+            super(builder);
+            this.principal = builder.principal;
+        }
+
+        @Override
+        public Object getCredentials() {
+            return null;
+        }
+
+        @Override
+        public Object getPrincipal() {
+            return principal;
+        }
+
+        @Override
+        public Builder toBuilder() {
+            return new Builder(this);
+        }
+
+        static final class Builder extends AbstractAuthenticationBuilder<Builder> {
+
+            private Object principal;
+
+            Builder(SiteTokenWithBuilder token) {
+                super(token);
+                this.principal = token.principal;
+            }
+
+            @Override
+            public Builder principal(Object principal) {
+                this.principal = principal;
+                return this;
+            }
+
+            @Override
+            public SiteTokenWithBuilder build() {
+                return new SiteTokenWithBuilder(this);
+            }
+        }
+    }
+
+    // 타입은 유지되지 않는다. 회원과 새 역할은 그대로 전달된다.
+    @Test
+    void siteTokenGetsTheNewRoleAndKeepsTheMember() throws Exception {
+        OAuthPrincipal principal = new OAuthPrincipal(new OAuthLogin("dev-1", Role.USER));
+        MockHttpSession session = sessionHolding(new SiteToken(principal, principal.getAuthorities()));
+        nowIs(Role.ADMIN);
+
+        assertThat(mvc.perform(get("/no-rule/describe").session(session)).andReturn().getResponse().getContentAsString())
+                .endsWith("|-|dev-1/no info/[ROLE_ADMIN]|ROLE_ADMIN");
+        assertThat(statusOf(session, "/url/admin")).isEqualTo(200);
+    }
+
+    @Test
+    void siteTokenThatOverridesToBuilderKeepsItsTypeToo() throws Exception {
+        OAuthPrincipal principal = new OAuthPrincipal(new OAuthLogin("dev-1", Role.USER));
+        MockHttpSession session = sessionHolding(new SiteTokenWithBuilder(principal, principal.getAuthorities()));
+        nowIs(Role.ADMIN);
+
+        mvc.perform(get("/no-rule/describe").session(session))
+                .andExpect(content().string("SiteTokenWithBuilder|-|dev-1/no info/[ROLE_ADMIN]|ROLE_ADMIN"));
+        assertThat(statusOf(session, "/url/admin")).isEqualTo(200);
     }
 
     @Test

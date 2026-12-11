@@ -144,6 +144,7 @@ class OAuthHttpTest {
     }
 
     // --- 연결
+    // 연결 제한 자체는 검증하지 않는다. 연결이 멈추는 상황은 운영체제와 네트워크마다 다르게 재현된다.
 
     @Test
     void closedPortFailsWithoutWaitingForTheLimit() throws IOException {
