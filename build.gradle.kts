@@ -38,6 +38,8 @@ dependencies {
     compileOnly("com.github.gavlyukovskiy:p6spy-spring-boot-starter:2.1.0")
     compileOnly("org.springframework.security:spring-security-oauth2-client")
     compileOnly("org.springframework.security:spring-security-config")
+    compileOnly("org.springframework.security:spring-security-web")
+    compileOnly("jakarta.servlet:jakarta.servlet-api")
 
     testImplementation(boot)
     testImplementation("org.springframework.boot:spring-boot-starter-test")

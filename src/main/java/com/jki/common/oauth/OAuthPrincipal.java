@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 /**
  * 로그인한 사용자. 컨트롤러에서 @AuthenticationPrincipal OAuthPrincipal로 받는다.
  * OAuth를 거치지 않는 로그인(개발용 로그인, 테스트)은 사이트가 new OAuthPrincipal(login)으로 직접 만든다.
- * 역할은 로그인 시점의 값이다. 회원의 역할을 바꿔도 다시 로그인하기 전에는 반영되지 않는다.
+ * 역할은 로그인 시점의 값이다. 회원의 역할을 바꾼 것을 바로 반영하려면 OAuthLoginReloader 빈을 등록한다.
  */
 public final class OAuthPrincipal implements OAuth2User, Serializable {
 
@@ -40,6 +40,11 @@ public final class OAuthPrincipal implements OAuth2User, Serializable {
                 .map(role -> role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role)
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** 같은 회원의 역할만 바꾼 principal. */
+    OAuthPrincipal with(OAuthLogin login) {
+        return new OAuthPrincipal(login, info);
     }
 
     public String userId() {
