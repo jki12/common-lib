@@ -2,8 +2,10 @@ package testapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jki.common.oauth.OAuthLogin;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -46,6 +49,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -88,7 +92,7 @@ class LoginReloadTest {
             return http.authorizeHttpRequests(requests -> requests
                             .requestMatchers("/public", "/method/**").permitAll()
                             .requestMatchers("/url/super").hasRole("SUPER_ADMIN")
-                            .requestMatchers("/url/admin").hasRole("ADMIN")
+                            .requestMatchers("/url/admin", "/url/admin-async").hasRole("ADMIN")
                             .requestMatchers("/url/user").hasRole("USER")
                             .anyRequest().authenticated())
                     // 로그인이 필요하면 401, 권한이 모자라면 403으로 갈라서 본다.
@@ -110,6 +114,15 @@ class LoginReloadTest {
         public String page() {
             pagesServed.incrementAndGet();
             return "ok";
+        }
+
+        // 서블릿 컨테이너가 같은 요청을 ASYNC 디스패치로 한 번 더 보낸다.
+        @GetMapping("/url/admin-async")
+        public Callable<String> adminAsync() {
+            return () -> {
+                pagesServed.incrementAndGet();
+                return "ok";
+            };
         }
 
         @GetMapping("/method/admin")
@@ -277,6 +290,59 @@ class LoginReloadTest {
 
         assertThat(statusOf(session, "/url/super")).isEqualTo(401);
         assertThat(statusOf(loggedInAs(Role.SUPER_ADMIN), "/method/super")).isEqualTo(401);
+    }
+
+    // --- 비동기로 응답하는 주소
+
+    private MvcResult asyncResponse(MockHttpSession session, String path) throws Exception {
+        MvcResult started = mvc.perform(get(path).session(session)).andExpect(request().asyncStarted()).andReturn();
+        return mvc.perform(asyncDispatch(started)).andReturn();
+    }
+
+    // 두 번째 디스패치가 세션의 옛 역할로 판단하면 403이 된다.
+    @Test
+    void promotedMemberReachesAnAsyncPage() throws Exception {
+        MockHttpSession session = loggedInAs(Role.USER);
+        nowIs(Role.ADMIN);
+
+        MvcResult result = asyncResponse(session, "/url/admin-async");
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(result.getResponse().getContentAsString()).isEqualTo("ok");
+    }
+
+    @Test
+    void demotedMemberIsForbiddenFromAnAsyncPageBeforeItRuns() throws Exception {
+        MockHttpSession session = loggedInAs(Role.ADMIN);
+        nowIs(Role.USER);
+
+        assertThat(statusOf(session, "/url/admin-async")).isEqualTo(403);
+        assertThat(pagesServed).hasValue(0);
+    }
+
+    @Test
+    void memberWhoIsGoneWhileAnAsyncPageRunsDoesNotGetTheAnswer() throws Exception {
+        MockHttpSession session = loggedInAs(Role.ADMIN);
+        nowIs(Role.ADMIN);
+        MvcResult started = mvc.perform(get("/url/admin-async").session(session))
+                .andExpect(request().asyncStarted()).andReturn();
+        reload = userId -> Optional.empty();
+
+        MvcResult result = mvc.perform(asyncDispatch(started)).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        assertThat(result.getResponse().getContentAsString()).isEmpty();
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    // 디스패치마다 한 번이다. 비동기 주소는 요청 하나에 두 번 묻는다.
+    @Test
+    void asksOncePerDispatchOfAnAsyncRequest() throws Exception {
+        nowIs(Role.ADMIN);
+
+        asyncResponse(loggedInAs(Role.ADMIN), "/url/admin-async");
+
+        assertThat(reloaded).containsExactly("member-1", "member-1");
     }
 
     // --- 언제 호출되는가

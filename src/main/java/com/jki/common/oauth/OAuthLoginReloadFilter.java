@@ -27,6 +27,13 @@ final class OAuthLoginReloadFilter extends OncePerRequestFilter {
         this.reloader = reloader;
     }
 
+    // Callable이나 DeferredResult를 돌려주는 주소는 ASYNC 디스패치로 한 번 더 들어와 권한 검사를 다시 받는다.
+    // 그때도 지금 상태로 판단해야 한다. 건너뛰면 세션의 옛 역할로 판단한다.
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
