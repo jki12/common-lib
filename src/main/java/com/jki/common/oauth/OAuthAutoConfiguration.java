@@ -4,7 +4,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
@@ -22,7 +25,16 @@ public class OAuthAutoConfiguration {
     OAuth2UserService<OAuth2UserRequest, OAuth2User> oAuthUserService(
             OAuthLoginHandler handler, ObjectProvider<ClientRegistrationRepository> registrations) {
         registrations.ifAvailable(OAuthAutoConfiguration::rejectOpenIdScope);
-        return new OAuthUserService(new DefaultOAuth2UserService(), handler);
+        DefaultOAuth2UserService userService = new DefaultOAuth2UserService();
+        userService.setRestOperations(OAuthHttp.userInfo(OAuthHttp.CONNECT_TIMEOUT, OAuthHttp.READ_TIMEOUT));
+        return new OAuthUserService(userService, handler);
+    }
+
+    // Spring Security가 이 타입의 빈을 찾아 인가 코드를 토큰으로 바꿀 때 쓴다.
+    @Bean
+    @ConditionalOnMissingBean
+    OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> oAuthTokenClient() {
+        return OAuthHttp.tokenClient(OAuthHttp.CONNECT_TIMEOUT, OAuthHttp.READ_TIMEOUT);
     }
 
     // scope에 openid가 있으면 Spring Security가 OIDC 경로로 보내서 OAuthLoginHandler가 호출되지 않는다.
