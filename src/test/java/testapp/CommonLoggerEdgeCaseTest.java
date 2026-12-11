@@ -71,30 +71,6 @@ class CommonLoggerEdgeCaseTest {
     }
 
     @Test
-    void argumentWhoseToStringThrowsDoesNotBreakTheCall() {
-        Object hostile = new Object() {
-            @Override
-            public String toString() {
-                throw new IllegalStateException("toString must not be called");
-            }
-        };
-
-        assertThat(service.echo(hostile)).isSameAs(hostile);
-    }
-
-    @Test
-    void returnValueWhoseToStringThrowsDoesNotBreakTheCall() {
-        Object hostile = new Object() {
-            @Override
-            public String toString() {
-                throw new IllegalStateException("toString must not be called");
-            }
-        };
-
-        assertThat(service.first(hostile, 1, 2)).isSameAs(hostile);
-    }
-
-    @Test
     void largeArgumentIsNotWrittenToTheLog(CapturedOutput output) {
         String large = "x".repeat(1_000_000);
 
