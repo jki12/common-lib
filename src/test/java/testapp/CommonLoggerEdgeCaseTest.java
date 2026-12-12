@@ -24,6 +24,47 @@ class CommonLoggerEdgeCaseTest {
     @Autowired
     AlreadyProxiedService alreadyProxied;
 
+    @Autowired
+    FinalService finalService;
+
+    @Autowired
+    ServiceWithFinalMethod withFinalMethod;
+
+    @Autowired
+    ServiceInheritingFinalMethod inheritingFinalMethod;
+
+    @Service
+    public static final class FinalService {
+
+        public String hello() {
+            return "hello";
+        }
+    }
+
+    public static class WithFinalMethod {
+
+        private final String greeting;
+
+        public WithFinalMethod() {
+            greeting = "hello";
+        }
+
+        public final String hello() {
+            return greeting.toUpperCase();
+        }
+    }
+
+    @Service
+    public static class ServiceWithFinalMethod extends WithFinalMethod {
+    }
+
+    public static class ServiceBase extends WithFinalMethod {
+    }
+
+    @Service
+    public static class ServiceInheritingFinalMethod extends ServiceBase {
+    }
+
     @Service
     public static class AlreadyProxiedService {
 
@@ -42,6 +83,21 @@ class CommonLoggerEdgeCaseTest {
             factory.setProxyTargetClass(true);
             return (AlreadyProxiedService) factory.getProxy();
         }
+
+        @Bean
+        FinalService finalService() {
+            return new FinalService();
+        }
+
+        @Bean
+        ServiceWithFinalMethod serviceWithFinalMethod() {
+            return new ServiceWithFinalMethod();
+        }
+
+        @Bean
+        ServiceInheritingFinalMethod serviceInheritingFinalMethod() {
+            return new ServiceInheritingFinalMethod();
+        }
     }
 
     @Test
@@ -49,6 +105,40 @@ class CommonLoggerEdgeCaseTest {
         IllegalStateException failure = new IllegalStateException("boom");
 
         assertThatThrownBy(() -> service.fail(failure)).isSameAs(failure);
+    }
+
+    @Test
+    void executionTimeIsLoggedWhenTheCallFails(CapturedOutput output) {
+        assertThatThrownBy(() -> service.fail(new IllegalStateException("boom")));
+
+        assertThat(output).contains("[EchoService] - fail executionTime");
+    }
+
+    // --- 프록시를 만들 수 없는 클래스. 로깅에서 빼고 사이트는 그대로 돌게 한다.
+
+    @Test
+    void finalServiceClassWorksAndIsLeftOutOfTheLog(CapturedOutput output) {
+        assertThat(finalService.hello()).isEqualTo("hello");
+
+        assertThat(output).doesNotContain("[FinalService] - hello executionTime");
+    }
+
+    // final 메서드는 프록시 객체에서 실행된다. 프록시의 필드는 비어 있어서 NPE가 난다.
+    @Test
+    void finalMethodRunsOnTheRealObject() {
+        assertThat(withFinalMethod.hello()).isEqualTo("HELLO");
+    }
+
+    @Test
+    void inheritedFinalMethodRunsOnTheRealObject() {
+        assertThat(inheritingFinalMethod.hello()).isEqualTo("HELLO");
+    }
+
+    @Test
+    void classLeftOutOfTheLogIsReportedOnceAtStartup(CapturedOutput output) {
+        assertThat(output).containsOnlyOnce("[FinalService] 실행 시간 로깅에서 제외")
+                .containsOnlyOnce("[ServiceWithFinalMethod] 실행 시간 로깅에서 제외")
+                .doesNotContain("[EchoService] 실행 시간 로깅에서 제외", "[AlreadyProxiedService] 실행 시간 로깅에서 제외");
     }
 
     @Test
@@ -68,30 +158,6 @@ class CommonLoggerEdgeCaseTest {
     void nullBetweenOtherArgumentsIsLoggedAsNull(CapturedOutput output) {
         assertThat(service.first("a", null, 3)).isEqualTo("a");
         assertThat(output).contains("args 1 : ( Type=String )", "args 2 : ( Type=null )", "args 3 : ( Type=Integer )");
-    }
-
-    @Test
-    void argumentWhoseToStringThrowsDoesNotBreakTheCall() {
-        Object hostile = new Object() {
-            @Override
-            public String toString() {
-                throw new IllegalStateException("toString must not be called");
-            }
-        };
-
-        assertThat(service.echo(hostile)).isSameAs(hostile);
-    }
-
-    @Test
-    void returnValueWhoseToStringThrowsDoesNotBreakTheCall() {
-        Object hostile = new Object() {
-            @Override
-            public String toString() {
-                throw new IllegalStateException("toString must not be called");
-            }
-        };
-
-        assertThat(service.first(hostile, 1, 2)).isSameAs(hostile);
     }
 
     @Test

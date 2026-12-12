@@ -20,9 +20,11 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,6 +65,8 @@ class OAuthLoginFlowTest {
 
     private static volatile int userInfoStatus;
     private static volatile String userInfoBody;
+    private static volatile long tokenDelayMillis;
+    private static volatile long userInfoDelayMillis;
     private static volatile String tokenRequestBody;
     private static volatile String tokenRequestAuthorization;
     private static volatile String userInfoRequestAuthorization;
@@ -136,6 +140,8 @@ class OAuthLoginFlowTest {
                 .build();
         userInfoStatus = 200;
         userInfoBody = KAKAO_USER;
+        tokenDelayMillis = 0;
+        userInfoDelayMillis = 0;
         tokenRequestBody = null;
         tokenRequestAuthorization = null;
         userInfoRequestAuthorization = null;
@@ -305,6 +311,38 @@ class OAuthLoginFlowTest {
         assertThat(handled).isEmpty();
     }
 
+    // 실제 제한값(읽기 5초)으로 돈다. 아래 두 테스트는 각각 5초쯤 걸린다.
+    private static final long LONGER_THAN_THE_LIMIT = 9_000;
+    private static final Duration GAVE_UP_BEFORE_THE_ANSWER = Duration.ofMillis(LONGER_THAN_THE_LIMIT - 1_500);
+
+    @Test
+    void tokenEndpointThatDoesNotAnswerFailsLoginInsteadOfHanging() throws Exception {
+        tokenDelayMillis = LONGER_THAN_THE_LIMIT;
+        long start = System.nanoTime();
+
+        Login login = login();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(GAVE_UP_BEFORE_THE_ANSWER);
+        assertThat(login.redirect).contains("error");
+        assertThat(handled).isEmpty();
+        assertThat(mvc.perform(get("/me").session(login.session)).andReturn().getResponse().getStatus())
+                .isNotEqualTo(200);
+    }
+
+    @Test
+    void userInfoEndpointThatDoesNotAnswerFailsLoginInsteadOfHanging() throws Exception {
+        userInfoDelayMillis = LONGER_THAN_THE_LIMIT;
+        long start = System.nanoTime();
+
+        Login login = login();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(GAVE_UP_BEFORE_THE_ANSWER);
+        assertThat(login.redirect).contains("error");
+        assertThat(handled).isEmpty();
+        assertThat(mvc.perform(get("/me").session(login.session)).andReturn().getResponse().getStatus())
+                .isNotEqualTo(200);
+    }
+
     @Test
     void callbackWithAForgedStateIsRejected() throws Exception {
         MockHttpSession session = new MockHttpSession();
@@ -340,20 +378,32 @@ class OAuthLoginFlowTest {
     private static HttpServer startFakeKakao() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            // 늦게 답하는 요청이 다음 테스트의 요청을 막지 않게 한다.
+            server.setExecutor(Executors.newCachedThreadPool());
             server.createContext("/token", exchange -> {
                 tokenRequestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 tokenRequestAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
+                sleep(tokenDelayMillis);
                 respond(exchange, 200,
                         "{\"access_token\": \"provider-token\", \"token_type\": \"bearer\", \"expires_in\": 3600}");
             });
             server.createContext("/me", exchange -> {
                 userInfoRequestAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
+                sleep(userInfoDelayMillis);
                 respond(exchange, userInfoStatus, userInfoBody);
             });
             server.start();
             return server;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

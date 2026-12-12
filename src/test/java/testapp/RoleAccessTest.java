@@ -9,6 +9,7 @@ import com.jki.common.oauth.OAuthLogin;
 import com.jki.common.oauth.OAuthPrincipal;
 import com.jki.common.oauth.OAuthProvider;
 import com.jki.common.oauth.OAuthUserInfo;
+import com.jki.common.security.Role;
 import jakarta.servlet.Filter;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -130,6 +132,30 @@ class RoleAccessTest {
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                 new SecurityContextImpl(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "kakao")));
         return session;
+    }
+
+    /** 개발용 로그인처럼 사이트가 OAuth 없이 직접 만든 로그인. */
+    private static MockHttpSession sessionWithoutProvider(String userId, Role role) {
+        OAuthPrincipal principal = new OAuthPrincipal(new OAuthLogin(userId, role));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(
+                        new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities())));
+        return session;
+    }
+
+    @Test
+    void loginMadeWithoutAProviderIsTreatedLikeAnyOtherLogin() throws Exception {
+        MockHttpSession session = sessionWithoutProvider("dev-1", Role.ADMIN);
+
+        mvc.perform(get("/whoami").session(session)).andExpect(content().string("dev-1"));
+        mvc.perform(get("/no-rule").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/url/user").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/url/admin").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/url/super").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/method/admin").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/method/super").session(session)).andExpect(status().isForbidden());
     }
 
     private int statusOf(String who, String path) throws Exception {

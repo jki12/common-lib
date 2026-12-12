@@ -94,6 +94,15 @@ class OAuthProviderTest {
         assertThat(KAKAO.parse(json("{\"id\": " + id + "}")).providerId()).isEqualTo(id);
     }
 
+    // 문자열로 바꾸면 "{}"나 "true"가 되어 식별자로 통과한다.
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "[]", "{\"a\": 1}", "[1, 2]", "true", "false", "1.5", "1e3"})
+    void rejectsIdThatIsNeitherTextNorInteger(String id) {
+        assertThatIllegalArgumentException().isThrownBy(() -> KAKAO.parse(json("{\"id\": " + id + "}")));
+        assertThatIllegalArgumentException().isThrownBy(() -> GOOGLE.parse(json("{\"sub\": " + id + "}")));
+        assertThatIllegalArgumentException().isThrownBy(() -> DISCORD.parse(json("{\"id\": " + id + "}")));
+    }
+
     @Test
     void keepsLeadingZerosOfStringId() {
         assertThat(GOOGLE.parse(Map.of("sub", "000123")).providerId()).isEqualTo("000123");
@@ -127,6 +136,15 @@ class OAuthProviderTest {
 
         assertThat(info.email()).isNull();
         assertThat(info.emailVerified()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"a\": 1}", "[\"a@b.c\"]", "true", "1.5"})
+    void optionalValueOfUnexpectedTypeIsTreatedAsMissing(String value) {
+        Map<String, Object> response = json("{\"sub\": \"7\", \"email\": " + value + ", \"email_verified\": true,"
+                + " \"name\": " + value + ", \"picture\": " + value + "}");
+
+        assertThat(GOOGLE.parse(response)).isEqualTo(new OAuthUserInfo(GOOGLE, "7", null, false, null, null));
     }
 
     // --- 이메일 인증 여부

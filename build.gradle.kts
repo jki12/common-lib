@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.jki"
-version = "2.0.0"
+version = "2.1.0"
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(17) }
@@ -38,6 +38,8 @@ dependencies {
     compileOnly("com.github.gavlyukovskiy:p6spy-spring-boot-starter:2.1.0")
     compileOnly("org.springframework.security:spring-security-oauth2-client")
     compileOnly("org.springframework.security:spring-security-config")
+    compileOnly("org.springframework.security:spring-security-web")
+    compileOnly("jakarta.servlet:jakarta.servlet-api")
 
     testImplementation(boot)
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -51,6 +53,9 @@ dependencies {
 }
 
 tasks.test { useJUnitPlatform() }
+
+// 테스트가 깨진 jar가 배포되지 않게 한다.
+tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(tasks.test) }
 
 publishing {
     publications { create<MavenPublication>("maven") { from(components["java"]) } }

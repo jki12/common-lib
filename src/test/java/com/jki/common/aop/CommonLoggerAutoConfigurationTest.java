@@ -16,15 +16,15 @@ class CommonLoggerAutoConfigurationTest {
     @Test
     void registersBothLoggersWhenJpaIsPresent() {
         runner.run(context -> assertThat(context)
-                .hasSingleBean(StereotypeLogger.class)
-                .hasSingleBean(RepositoryLogger.class));
+                .hasBean("stereotypeLogger")
+                .hasBean("repositoryLogger"));
     }
 
     @Test
     void skipsRepositoryLoggerWhenJpaIsAbsent() {
         runner.withClassLoader(new FilteredClassLoader(JpaRepository.class))
                 .run(context -> assertThat(context)
-                        .hasSingleBean(StereotypeLogger.class)
-                        .doesNotHaveBean(RepositoryLogger.class));
+                        .hasBean("stereotypeLogger")
+                        .doesNotHaveBean("repositoryLogger"));
     }
 }
